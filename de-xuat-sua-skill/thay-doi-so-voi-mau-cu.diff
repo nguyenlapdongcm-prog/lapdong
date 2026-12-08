@@ -1,0 +1,136 @@
+--- /tmp/claude-0/s/348975130276/scratchpad/work/mau_tro_choi.html	2026-12-08 06:06:15.189558961 +0000
++++ /tmp/claude-0/s/348975130276/scratchpad/work/mau_moi.html	2026-12-08 06:06:37.789255349 +0000
+@@ -30,7 +30,7 @@
+   .read { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:12px 0; }
+   .read div { background:var(--soft); border-radius:12px; padding:10px; text-align:center; }
+   .read b { display:block; font-size:26px; color:var(--teal2); }
+-  .read span { font-size:14px; }
++  .read span { font-size:16px; }
+   .read .key { background:var(--hot); color:#fff; }
+   .read .key b { color:#fff; }
+   input[type=range] { flex:1; min-width:0; height:34px; accent-color:var(--hot); }
+@@ -38,7 +38,7 @@
+   table { border-collapse:collapse; width:100%; font-size:17px; margin-top:8px; }
+   th { background:var(--teal); color:#fff; padding:6px; }
+   td { border:1px solid #b9d6d8; padding:6px; text-align:center; }
+-  .hint { font-size:15px; color:#51626a; }
++  .hint { font-size:16px; color:#51626a; }
+ 
+   /* Trò chơi */
+   .game { display:grid; grid-template-columns:1fr 220px; gap:20px; }
+@@ -61,7 +61,7 @@
+   .dots span.ok { background:var(--ok); } .dots span.no { background:var(--bad); } .dots span.cur { outline:3px solid var(--sun); }
+   .sky { position:relative; height:440px; border-radius:18px; overflow:hidden; background:linear-gradient(#3a8fd0 0%,#9fd3f0 60%,#e9f7d7 100%); }
+   .sky .ground { position:absolute; left:0; right:0; bottom:0; height:26px; background:#6ab04c; }
+-  .sky .mark { position:absolute; left:8px; font-size:13px; color:#fff; font-weight:700; text-shadow:0 1px 2px #0006; }
++  .sky .mark { position:absolute; left:8px; font-size:16px; color:#fff; font-weight:700; text-shadow:0 1px 2px #0006; }
+   .ball { position:absolute; left:50%; width:86px; margin-left:-43px; bottom:26px; transition:bottom .9s cubic-bezier(.3,1.4,.5,1); }
+   .ball .env { width:86px; height:100px; border-radius:50% 50% 46% 46%; background:repeating-linear-gradient(90deg,var(--hot) 0 14px,var(--sun) 14px 29px); box-shadow:inset -8px -6px 0 #0002; }
+   .ball .rope { width:36px; height:16px; margin:0 auto; border-left:2px solid #5b4636; border-right:2px solid #5b4636; }
+@@ -125,24 +125,25 @@
+     <h2>Mô phỏng: đun nóng khí ở áp suất không đổi</h2>
+     <div class="sim">
+       <div>
+-        <canvas id="cv" width="480" height="460"></canvas>
++        <canvas id="cv" width="480" height="460" role="img" aria-label="Xi lanh chứa khí có pit-tông"></canvas>
+         <div class="row" style="flex-wrap:nowrap"><span style="font-size:22px">Lạnh</span><input id="temp" type="range" min="-73" max="227" step="5" value="27"><span style="font-size:22px">Nóng</span></div>
+-        <p class="hint">Kéo thanh trượt để đổi nhiệt độ. Pit-tông di chuyển tự do nên áp suất khí không đổi. Đây là mô phỏng khí lí tưởng.</p>
++        <p class="hint">Bấm “Chạy” để thấy các hạt khí chuyển động, kéo thanh trượt để đổi nhiệt độ. Pit-tông di chuyển tự do nên áp suất khí không đổi. Đây là mô phỏng khí lí tưởng.</p>
+       </div>
+       <div>
+-        <div class="read">
++        <div class="read" aria-live="polite">
+           <div><b id="rt">27</b><span>t (°C)</span></div>
+           <div><b id="rT">300</b><span>T (K)</span></div>
+           <div><b id="rV">30,0</b><span>V (mL)</span></div>
+           <div class="key"><b id="rk">?</b><span>V/T (mL/K)</span></div>
+         </div>
+         <div class="row">
++          <button class="btn" id="play">▶ Chạy</button>
+           <button class="btn hot" id="rec">Ghi số liệu</button>
+           <button class="btn alt" id="clr">Xoá bảng</button>
+           <button class="btn alt" id="show">Hiện V/T</button>
+           <button class="btn alt" id="axis">Trục: T (K)</button>
+         </div>
+-        <canvas id="gr" width="600" height="360"></canvas>
++        <canvas id="gr" width="600" height="360" role="img" aria-label="Đồ thị thể tích theo nhiệt độ"></canvas>
+         <table><thead><tr><th>Lần</th><th>t (°C)</th><th>T (K)</th><th>V (mL)</th><th>V/T (mL/K)</th></tr></thead><tbody id="tb"></tbody></table>
+       </div>
+     </div>
+@@ -203,10 +204,12 @@
+ const vn = (x, d) => x.toFixed(d).replace(".", ",").replace("-", "−");
+ (() => {
+   const K = 0.1;                       // V/T = 0,1 mL/K
+-  const cv = document.getElementById("cv"), c = cv.getContext("2d");
+-  const gr = document.getElementById("gr"), g = gr.getContext("2d");
++  const DPR = Math.min(window.devicePixelRatio || 1, 3);
++  function crisp(el) { const w = el.width, h = el.height; el.width = w * DPR; el.height = h * DPR; el.lw = w; el.lh = h; const x = el.getContext("2d"); x.setTransform(DPR, 0, 0, DPR, 0, 0); return x; }
++  const cv = document.getElementById("cv"), c = crisp(cv);
++  const gr = document.getElementById("gr"), g = crisp(gr);
+   const slider = document.getElementById("temp");
+-  let T = 300, shownH = 180, showK = false, useK = true, data = [];
++  let T = 300, shownH = 180, showK = false, useK = true, data = [], running = false, clock = 0;
+   const CX = 150, CW = 180, BOT = 380, PX = 6;          // 6 px cho 1 mL
+   const parts = Array.from({ length: 46 }, () => ({ x: CX + 10 + Math.random() * (CW - 20), y: BOT - 10 - Math.random() * 150, a: Math.random() * 6.283 }));
+ 
+@@ -216,7 +219,10 @@
+     document.getElementById("rT").textContent = T;
+     document.getElementById("rV").textContent = vn(K * T, 1);
+     document.getElementById("rk").textContent = showK ? vn(K, 3) : "?";
++    cv.setAttribute("aria-label", "Xi lanh chứa khí ở " + vn(t, 0) + " °C, thể tích " + vn(K * T, 1) + " mL");
+   }
++  const playBtn = document.getElementById("play");
++  playBtn.onclick = () => { running = !running; playBtn.textContent = running ? "⏸ Dừng" : "▶ Chạy"; };
+   slider.oninput = readout;
+   document.getElementById("show").onclick = e => { showK = !showK; e.target.textContent = showK ? "Ẩn V/T" : "Hiện V/T"; readout(); table(); };
+   document.getElementById("axis").onclick = e => { useK = !useK; e.target.textContent = useK ? "Trục: T (K)" : "Trục: t (°C)"; graph(); };
+@@ -229,11 +235,12 @@
+   }
+ 
+   function graph() {
+-    const W = gr.width, H = gr.height, L = 62, R = 20, Tp = 18, B = 48;
++    gr.setAttribute("aria-label", "Đồ thị thể tích theo nhiệt độ, đã ghi " + data.length + " điểm");
++    const W = gr.lw, H = gr.lh, L = 62, R = 20, Tp = 18, B = 48;
+     const x0 = useK ? 0 : -300, x1 = useK ? 520 : 250, y1 = 55;
+     const X = v => L + (v - x0) / (x1 - x0) * (W - L - R), Y = v => H - B - v / y1 * (H - Tp - B);
+     g.clearRect(0, 0, W, H); g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+-    g.font = "15px Segoe UI, Arial"; g.lineWidth = 1; g.strokeStyle = "#d5e4e5"; g.fillStyle = "#1f2a30";
++    g.font = "16px Segoe UI, Arial"; g.lineWidth = 1; g.strokeStyle = "#d5e4e5"; g.fillStyle = "#1f2a30";
+     for (let v = Math.ceil(x0 / 100) * 100; v <= x1; v += 100) { g.beginPath(); g.moveTo(X(v), Y(0)); g.lineTo(X(v), Y(y1)); g.stroke(); g.textAlign = "center"; g.fillText(String(v).replace("-", "−"), X(v), H - B + 20); }
+     for (let v = 0; v <= 50; v += 10) { g.beginPath(); g.moveTo(X(x0), Y(v)); g.lineTo(X(x1), Y(v)); g.stroke(); g.textAlign = "right"; g.fillText(v, L - 8, Y(v) + 5); }
+     g.strokeStyle = "#1f2a30"; g.lineWidth = 2.5; g.beginPath(); g.moveTo(X(x0), Y(y1)); g.lineTo(X(x0), Y(0)); g.lineTo(X(x1), Y(0)); g.stroke();
+@@ -254,12 +261,14 @@
+   }
+ 
+   function draw() {
++    if (!cv.offsetParent) { requestAnimationFrame(draw); return; }   // tab khác đang mở: không vẽ
++    if (running) clock += 16;
+     const target = K * T * PX; shownH += (target - shownH) * 0.08;
+     const top = BOT - shownH, hot = (T - 200) / 300;
+-    c.clearRect(0, 0, cv.width, cv.height);
++    c.clearRect(0, 0, cv.lw, cv.lh);
+     // nguồn nóng / lạnh
+-    if (T > 300) { for (let i = 0; i < 5; i++) { const fx = CX + 22 + i * 34, fh = 18 + (T - 300) / 200 * 34 + Math.sin(Date.now() / 110 + i) * 5; c.fillStyle = "#e4572e"; c.beginPath(); c.moveTo(fx - 12, 448); c.quadraticCurveTo(fx, 448 - fh * 1.6, fx + 12, 448); c.fill(); c.fillStyle = "#ffb703"; c.beginPath(); c.moveTo(fx - 6, 448); c.quadraticCurveTo(fx, 448 - fh, fx + 6, 448); c.fill(); } }
+-    else if (T < 300) { c.fillStyle = "#9fd3f0"; for (let i = 0; i < 6; i++) { c.fillRect(CX + 4 + i * 30, 418, 24, 24); } c.fillStyle = "#12666e"; c.font = "14px Segoe UI, Arial"; c.textAlign = "center"; c.fillText("nước đá", CX + CW / 2, 458); }
++    if (T > 300) { for (let i = 0; i < 5; i++) { const fx = CX + 22 + i * 34, fh = 18 + (T - 300) / 200 * 34 + Math.sin(clock / 110 + i) * 5; c.fillStyle = "#e4572e"; c.beginPath(); c.moveTo(fx - 12, 448); c.quadraticCurveTo(fx, 448 - fh * 1.6, fx + 12, 448); c.fill(); c.fillStyle = "#ffb703"; c.beginPath(); c.moveTo(fx - 6, 448); c.quadraticCurveTo(fx, 448 - fh, fx + 6, 448); c.fill(); } }
++    else if (T < 300) { c.fillStyle = "#9fd3f0"; for (let i = 0; i < 6; i++) { c.fillRect(CX + 4 + i * 30, 418, 24, 24); } c.fillStyle = "#12666e"; c.font = "16px Segoe UI, Arial"; c.textAlign = "center"; c.fillText("nước đá", CX + CW / 2, 458); }
+     // khí
+     c.fillStyle = `rgb(${Math.round(190 + 60 * hot)},${Math.round(228 - 40 * hot)},${Math.round(245 - 100 * hot)})`;
+     c.fillRect(CX, top, CW, shownH);
+@@ -267,14 +276,14 @@
+     const sp = 2.2 * Math.sqrt(T / 300);
+     c.fillStyle = "#0d4a50";
+     parts.forEach(p => {
+-      p.x += Math.cos(p.a) * sp; p.y += Math.sin(p.a) * sp;
++      if (running) { p.x += Math.cos(p.a) * sp; p.y += Math.sin(p.a) * sp; }
+       if (p.x < CX + 6) { p.x = CX + 6; p.a = Math.PI - p.a; } if (p.x > CX + CW - 6) { p.x = CX + CW - 6; p.a = Math.PI - p.a; }
+       if (p.y > BOT - 6) { p.y = BOT - 6; p.a = -p.a; } if (p.y < top + 6) { p.y = top + 6; p.a = -p.a; }
+       c.beginPath(); c.arc(p.x, p.y, 4.5, 0, 6.283); c.fill();
+     });
+     // xi lanh, vạch chia
+     c.strokeStyle = "#1f2a30"; c.lineWidth = 5; c.beginPath(); c.moveTo(CX, 40); c.lineTo(CX, BOT); c.lineTo(CX + CW, BOT); c.lineTo(CX + CW, 40); c.stroke();
+-    c.lineWidth = 2; c.font = "15px Segoe UI, Arial"; c.fillStyle = "#1f2a30"; c.textAlign = "right";
++    c.lineWidth = 2; c.font = "16px Segoe UI, Arial"; c.fillStyle = "#1f2a30"; c.textAlign = "right";
+     for (let v = 10; v <= 50; v += 10) { const y = BOT - v * PX; c.beginPath(); c.moveTo(CX - 14, y); c.lineTo(CX, y); c.stroke(); c.fillText(v + " mL", CX - 20, y + 5); }
+     // pit-tông
+     c.fillStyle = "#5b6770"; c.fillRect(CX + 3, top - 20, CW - 6, 20); c.fillRect(CX + CW / 2 - 5, top - 60, 10, 40); c.fillRect(CX + CW / 2 - 34, top - 66, 68, 8);

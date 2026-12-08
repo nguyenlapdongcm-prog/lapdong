@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mô phỏng và trò chơi</title>
+<style>
+  :root { --teal:#12666e; --teal2:#0d4a50; --hot:#e4572e; --sun:#ffb703; --ink:#1f2a30; --soft:#eef6f6; --ok:#2a9d5c; --bad:#d62839; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI", Arial, sans-serif; color:var(--ink); background:linear-gradient(160deg,#dff3f5 0%,#fff4dc 100%); min-height:100vh; }
+  header { background:var(--teal2); color:#fff; padding:14px 24px; display:flex; flex-wrap:wrap; align-items:center; gap:16px; }
+  header h1 { font-size:24px; margin:0; flex:1 1 300px; }
+  nav { display:flex; flex-wrap:wrap; gap:8px; }
+  nav button { font:inherit; font-size:17px; font-weight:600; padding:10px 16px; border:0; border-radius:999px; background:#ffffff26; color:#fff; cursor:pointer; }
+  nav button.on { background:var(--sun); color:var(--ink); }
+  main { max-width:1180px; margin:0 auto; padding:20px; }
+  section { display:none; }
+  section.on { display:block; }
+  .panel { background:#fff; border-radius:18px; padding:20px; box-shadow:0 6px 20px #0d4a5022; }
+  h2 { margin:0 0 12px; font-size:26px; color:var(--teal2); }
+  .btn { font:inherit; font-size:18px; font-weight:700; padding:12px 22px; border:0; border-radius:12px; background:var(--teal); color:#fff; cursor:pointer; }
+  .btn.alt { background:#fff; color:var(--teal); border:2px solid var(--teal); }
+  .btn.hot { background:var(--hot); }
+  .btn:disabled { opacity:.4; cursor:default; }
+
+  /* Mô phỏng */
+  .sim { display:grid; grid-template-columns:minmax(300px,480px) 1fr; gap:20px; }
+  @media (max-width:900px){ .sim { grid-template-columns:1fr; } }
+  canvas { width:100%; height:auto; background:#f7fbfb; border-radius:14px; display:block; }
+  .read { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:12px 0; }
+  .read div { background:var(--soft); border-radius:12px; padding:10px; text-align:center; }
+  .read b { display:block; font-size:26px; color:var(--teal2); }
+  .read span { font-size:16px; }
+  .read .key { background:var(--hot); color:#fff; }
+  .read .key b { color:#fff; }
+  input[type=range] { flex:1; min-width:0; height:34px; accent-color:var(--hot); }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:10px 0; }
+  table { border-collapse:collapse; width:100%; font-size:17px; margin-top:8px; }
+  th { background:var(--teal); color:#fff; padding:6px; }
+  td { border:1px solid #b9d6d8; padding:6px; text-align:center; }
+  .hint { font-size:16px; color:#51626a; }
+
+  /* Trò chơi */
+  .game { display:grid; grid-template-columns:1fr 220px; gap:20px; }
+  @media (max-width:800px){ .game { grid-template-columns:1fr; } .sky { height:160px !important; } }
+  .tag { display:inline-block; background:var(--sun); border-radius:999px; padding:4px 14px; font-weight:700; font-size:15px; margin-bottom:10px; }
+  .q { font-size:25px; font-weight:600; line-height:1.35; margin:0 0 16px; }
+  .opts { display:grid; gap:12px; }
+  .opts.two { grid-template-columns:1fr 1fr; }
+  .opt { font:inherit; font-size:21px; text-align:left; padding:14px 18px; border-radius:14px; border:3px solid #b9d6d8; background:#fff; cursor:pointer; }
+  .opt:hover:not(:disabled) { border-color:var(--teal); }
+  .opt.sel { border-color:var(--teal); background:var(--soft); }
+  .opt.right { border-color:var(--ok); background:#dff5e7; }
+  .opt.wrong { border-color:var(--bad); background:#fde3e6; }
+  .opt:disabled { cursor:default; color:var(--ink); }
+  .fb { margin-top:16px; padding:14px 18px; border-radius:14px; font-size:19px; display:none; }
+  .fb.ok { display:block; background:#dff5e7; border-left:0; }
+  .fb.no { display:block; background:#fde3e6; }
+  .bar { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; font-size:18px; font-weight:600; }
+  .dots span { display:inline-block; width:16px; height:16px; border-radius:50%; background:#cfe1e3; margin-left:6px; }
+  .dots span.ok { background:var(--ok); } .dots span.no { background:var(--bad); } .dots span.cur { outline:3px solid var(--sun); }
+  .sky { position:relative; height:440px; border-radius:18px; overflow:hidden; background:linear-gradient(#3a8fd0 0%,#9fd3f0 60%,#e9f7d7 100%); }
+  .sky .ground { position:absolute; left:0; right:0; bottom:0; height:26px; background:#6ab04c; }
+  .sky .mark { position:absolute; left:8px; font-size:16px; color:#fff; font-weight:700; text-shadow:0 1px 2px #0006; }
+  .ball { position:absolute; left:50%; width:86px; margin-left:-43px; bottom:26px; transition:bottom .9s cubic-bezier(.3,1.4,.5,1); }
+  .ball .env { width:86px; height:100px; border-radius:50% 50% 46% 46%; background:repeating-linear-gradient(90deg,var(--hot) 0 14px,var(--sun) 14px 29px); box-shadow:inset -8px -6px 0 #0002; }
+  .ball .rope { width:36px; height:16px; margin:0 auto; border-left:2px solid #5b4636; border-right:2px solid #5b4636; }
+  .ball .bas { width:36px; height:22px; margin:0 auto; background:#8d6e63; border-radius:0 0 6px 6px; }
+  .cloud { position:absolute; width:70px; height:22px; background:#fff; border-radius:20px; opacity:.85; }
+  .end { text-align:center; padding:20px 0; }
+  .end .score { font-size:64px; font-weight:800; color:var(--hot); }
+  .end .stars { font-size:52px; color:var(--sun); letter-spacing:6px; }
+  .end p { font-size:22px; }
+
+  /* nút âm thanh */
+  .snd { font:inherit; font-size:15px; font-weight:600; padding:8px 14px; border-radius:999px; border:2px solid #ffffff66; background:transparent; color:#fff; cursor:pointer; }
+  /* câu đúng sai 4 ý */
+  .stm { display:grid; gap:10px; }
+  .st { display:grid; grid-template-columns:1fr auto; gap:6px 14px; align-items:center; border:3px solid #b9d6d8; border-radius:14px; padding:10px 14px; font-size:21px; background:#fff; }
+  .st.right { border-color:var(--ok); background:#dff5e7; }
+  .st.wrong { border-color:var(--bad); background:#fde3e6; }
+  .st .ch { white-space:nowrap; }
+  .st .ex { grid-column:1 / -1; font-size:17px; color:#33444b; display:none; }
+  .st.done .ex { display:block; }
+  .tfb { font:inherit; font-size:19px; font-weight:700; padding:8px 18px; border-radius:10px; border:3px solid #b9d6d8; background:#fff; color:var(--ink); cursor:pointer; margin-left:6px; }
+  .tfb.sel { border-color:var(--teal); background:var(--teal); color:#fff; }
+  .tfb.good { border-color:var(--ok); background:var(--ok); color:#fff; }
+  .tfb.bad { border-color:var(--bad); background:var(--bad); color:#fff; }
+  .tfb:disabled { cursor:default; }
+  /* câu điền khuyết */
+  input.fill { font:inherit; font-size:25px; font-weight:700; width:230px; margin:0 8px; padding:6px 12px; border:0; border-bottom:4px solid var(--teal); background:var(--soft); border-radius:8px 8px 0 0; text-align:center; color:var(--teal2); }
+  input.fill:focus { outline:3px solid var(--sun); }
+  input.fill.right { border-color:var(--ok); background:#dff5e7; }
+  input.fill.wrong { border-color:var(--bad); background:#fde3e6; }
+  .fb.mid { display:block; background:#fff1cc; }
+  .dots span.mid { background:var(--sun); }
+  /* bảng to giữa màn hình */
+  .ov { position:fixed; inset:0; background:#0d2a2ed9; display:none; align-items:center; justify-content:center; z-index:50; overflow:hidden; }
+  .ov.on { display:flex; }
+  .bd { position:relative; z-index:2; width:min(900px,92vw); padding:46px 40px 40px; border-radius:40px; text-align:center; color:#fff; border:10px solid #fff; box-shadow:0 30px 90px #000b; animation:pop .5s cubic-bezier(.2,1.6,.4,1) both; }
+  .bd.ok { background:linear-gradient(160deg,#2fb268,#12666e); }
+  .bd.part { background:linear-gradient(160deg,#f6ae2d,#e4572e); }
+  .bd.no { background:linear-gradient(160deg,#e23b4b,#7a1522); animation:pop .35s ease-out both, shake .55s .35s; }
+  .bd .mark { font-size:40px; font-weight:800; letter-spacing:8px; opacity:.92; }
+  .bd .cheer { font-size:clamp(44px,7vw,88px); font-weight:900; line-height:1.1; margin:16px 0 20px; text-shadow:0 5px 0 #0003; }
+  .bd .sub { font-size:30px; font-weight:600; margin-bottom:28px; }
+  .bd .btn { background:#fff; color:var(--ink); font-size:22px; padding:14px 32px; }
+  @keyframes pop { from { transform:scale(.3) rotate(-6deg); opacity:0; } to { transform:none; opacity:1; } }
+  @keyframes shake { 0%,100% { transform:translateX(0); } 20% { transform:translateX(-24px); } 40% { transform:translateX(22px); } 60% { transform:translateX(-14px); } 80% { transform:translateX(10px); } }
+  .cf { position:absolute; top:-40px; width:14px; height:24px; border-radius:3px; z-index:1; animation:fall linear forwards; }
+  @keyframes fall { to { transform:translateY(115vh) rotate(720deg); } }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="bai"></h1>
+  <nav id="nav"><button data-s="sim" class="on">Mô phỏng</button></nav>
+  <button id="snd" class="snd">Âm thanh: Bật</button>
+</header>
+<main id="main">
+
+<!-- ===== MÔ PHỎNG: viết lại nội dung section này theo bài ===== -->
+<section id="sim" class="on">
+  <div class="panel">
+    <h2>Mô phỏng: đun nóng khí ở áp suất không đổi</h2>
+    <div class="sim">
+      <div>
+        <canvas id="cv" width="480" height="460" role="img" aria-label="Xi lanh chứa khí có pit-tông"></canvas>
+        <div class="row" style="flex-wrap:nowrap"><span style="font-size:22px">Lạnh</span><input id="temp" type="range" min="-73" max="227" step="5" value="27"><span style="font-size:22px">Nóng</span></div>
+        <p class="hint">Bấm “Chạy” để thấy các hạt khí chuyển động, kéo thanh trượt để đổi nhiệt độ. Pit-tông di chuyển tự do nên áp suất khí không đổi. Đây là mô phỏng khí lí tưởng.</p>
+      </div>
+      <div>
+        <div class="read" aria-live="polite">
+          <div><b id="rt">27</b><span>t (°C)</span></div>
+          <div><b id="rT">300</b><span>T (K)</span></div>
+          <div><b id="rV">30,0</b><span>V (mL)</span></div>
+          <div class="key"><b id="rk">?</b><span>V/T (mL/K)</span></div>
+        </div>
+        <div class="row">
+          <button class="btn" id="play">▶ Chạy</button>
+          <button class="btn hot" id="rec">Ghi số liệu</button>
+          <button class="btn alt" id="clr">Xoá bảng</button>
+          <button class="btn alt" id="show">Hiện V/T</button>
+          <button class="btn alt" id="axis">Trục: T (K)</button>
+        </div>
+        <canvas id="gr" width="600" height="360" role="img" aria-label="Đồ thị thể tích theo nhiệt độ"></canvas>
+        <table><thead><tr><th>Lần</th><th>t (°C)</th><th>T (K)</th><th>V (mL)</th><th>V/T (mL/K)</th></tr></thead><tbody id="tb"></tbody></table>
+      </div>
+    </div>
+  </div>
+</section>
+<!-- ===== HẾT MÔ PHỎNG ===== -->
+
+</main>
+
+<div class="ov" id="ov"></div>
+
+<script>
+"use strict";
+/* ===== 1. TÊN BÀI (sửa) ===== */
+const BAI = "Bài 10: Định luật Charles";
+
+/* ===== 2. DỮ LIỆU TRÒ CHƠI (sửa theo bài; mỗi trò đúng 5 câu: 3 mc, 1 tf, 1 fill) ===== */
+const GAMES = {
+  g1: { tab: "Trò chơi 1: Đẳng áp", title: "Trò chơi 1: Quá trình đẳng áp", qs: [
+    { k: "mc", q: "Quá trình đẳng áp là quá trình biến đổi trạng thái của một lượng khí xác định khi đại lượng nào không đổi?", o: ["Thể tích", "Áp suất", "Nhiệt độ", "Cả ba đại lượng"], a: 1, e: "“Đẳng áp” nghĩa là áp suất được giữ không đổi." },
+    { k: "mc", q: "Trong quá trình đẳng áp của một lượng khí xác định, hai thông số nào thay đổi?", o: ["Áp suất và thể tích", "Áp suất và nhiệt độ", "Thể tích và nhiệt độ", "Chỉ có thể tích"], a: 2, e: "Áp suất không đổi; thể tích và nhiệt độ cùng thay đổi." },
+    { k: "mc", q: "Trường hợp nào sau đây là quá trình đẳng áp?", o: ["Nén nhanh khí trong bơm xe đạp đã bịt kín đầu", "Đun nóng khí trong bình thép đậy kín", "Đun nóng chậm khí trong xi lanh có pit-tông di chuyển tự do", "Kéo chậm pit-tông để khí giãn ra ở nhiệt độ không đổi"], a: 2, e: "Pit-tông tự do giữ cho áp suất khí không đổi. Ở ba trường hợp còn lại, áp suất đều thay đổi." },
+    { k: "tf", q: "Một lượng khí chứa trong xi lanh đặt thẳng đứng, phía trên là pit-tông di chuyển tự do, không ma sát. Đun nóng chậm khí trong xi lanh.", s: [
+      ["Áp suất của khí trong xi lanh không đổi.", true, "Pit-tông tự do nên áp suất khí luôn cân bằng với bên ngoài."],
+      ["Thể tích của khí tăng lên.", true, "Khí nóng lên thì nở ra, đẩy pit-tông đi lên."],
+      ["Khối lượng khí trong xi lanh tăng lên.", false, "Xi lanh kín nên lượng khí không đổi."],
+      ["Đây là quá trình đẳng nhiệt.", false, "Nhiệt độ thay đổi, áp suất không đổi: đây là quá trình đẳng áp."],
+    ]},
+    { k: "fill", q: ["Quá trình biến đổi trạng thái của một lượng khí xác định khi áp suất không đổi gọi là quá trình ", "."], a: ["đẳng áp", "quá trình đẳng áp"], show: "đẳng áp", e: "Đẳng áp: áp suất bằng nhau ở mọi trạng thái." },
+  ]},
+  g2: { tab: "Trò chơi 2: Định luật", title: "Trò chơi 2: Định luật Charles", qs: [
+    { k: "mc", q: "Hệ thức nào đúng với định luật Charles?", o: ["pV = hằng số", "V·T = hằng số", "V/T = hằng số", "p/V = hằng số"], a: 2, e: "Áp suất không đổi thì V tỉ lệ thuận với T, nên V/T = hằng số." },
+    { k: "mc", q: "Một lượng khí có thể tích 3,0 lít ở 300 K. Đun nóng đẳng áp đến 450 K thì thể tích của khí là", o: ["2,0 lít", "4,5 lít", "6,0 lít", "1,5 lít"], a: 1, e: "V₂ = 3,0 × 450/300 = 4,5 lít." },
+    { k: "mc", q: "Đun nóng đẳng áp một lượng khí từ 20 °C lên 40 °C. Thể tích của khí", o: ["tăng gấp đôi", "giảm một nửa", "không đổi", "tăng khoảng 7 %"], a: 3, e: "Phải dùng kelvin: 313/293 ≈ 1,07, tức chỉ tăng khoảng 7 %." },
+    { k: "tf", q: "Một lượng khí xác định biến đổi đẳng áp từ trạng thái 1 (V₁ = 6,0 lít; t₁ = 27 °C) sang trạng thái 2 có thể tích V₂ = 8,0 lít.", s: [
+      ["Nhiệt độ tuyệt đối ở trạng thái 1 là 300 K.", true, "T₁ = 27 + 273 = 300 K."],
+      ["Trong quá trình này, thể tích tỉ lệ thuận với nhiệt độ tuyệt đối.", true, "Đó chính là nội dung định luật Charles."],
+      ["Nhiệt độ ở trạng thái 2 là 36 °C.", false, "36 là kết quả khi thay nhầm nhiệt độ theo °C. Đúng ra t₂ = 127 °C."],
+      ["Nhiệt độ tuyệt đối ở trạng thái 2 là 400 K.", true, "T₂ = 300 × 8,0/6,0 = 400 K."],
+    ]},
+    { k: "fill", q: ["Một lượng khí có thể tích 2,0 lít ở 300 K. Giữ áp suất không đổi và tăng nhiệt độ lên 600 K thì thể tích khí là ", " lít."], num: true, a: 4, show: "4,0", e: "V₂ = 2,0 × 600/300 = 4,0 lít." },
+  ]},
+  g3: { tab: "Trò chơi 3: Đồ thị", title: "Trò chơi 3: Đường đẳng áp", qs: [
+    { k: "mc", q: "Trong hệ toạ độ (V, T), đường đẳng áp có dạng", o: ["đường cong hypebol", "đường thẳng song song với trục T", "đường thẳng có đường kéo dài đi qua gốc toạ độ", "đường thẳng song song với trục V"], a: 2, e: "V = hằng số × T nên đồ thị là đường thẳng có đường kéo dài qua gốc O." },
+    { k: "mc", q: "Một lượng khí biến đổi đẳng áp. Ở 300 K thể tích là 30 mL. Ở 400 K thể tích là", o: ["22,5 mL", "40 mL", "30 mL", "60 mL"], a: 1, e: "V₂ = 30 × 400/300 = 40 mL." },
+    { k: "mc", q: "Nếu vẽ V theo t (°C), đường đẳng áp kéo dài sẽ cắt trục nhiệt độ tại", o: ["0 °C", "−273 °C", "273 °C", "−100 °C"], a: 1, e: "−273 °C chính là 0 K." },
+    { k: "tf", q: "Một lượng khí xác định biến đổi đẳng áp. Đồ thị V theo T đi qua hai điểm A (300 K; 30 mL) và B (360 K; 36 mL).", s: [
+      ["Đường kéo dài của AB đi qua gốc toạ độ.", true, "V/T ở A và ở B đều bằng 0,1 mL/K nên đường thẳng kéo dài qua O."],
+      ["Tỉ số V/T tại A lớn hơn tại B.", false, "30/300 = 36/360 = 0,1 mL/K: hai tỉ số bằng nhau."],
+      ["Ở 400 K, thể tích của khí là 40 mL.", true, "V = 0,1 × 400 = 40 mL."],
+      ["Phần đồ thị gần gốc toạ độ được vẽ bằng nét liền.", false, "Vẽ nét đứt, vì ở nhiệt độ rất thấp khí thực không còn tuân theo định luật."],
+    ]},
+    { k: "fill", q: ["Trong hệ toạ độ (V, T), đường đẳng áp là đường ", " có đường kéo dài đi qua gốc toạ độ."], a: ["thẳng", "đường thẳng"], show: "thẳng", e: "V = hằng số × T nên đồ thị là đường thẳng." },
+  ]},
+};
+
+/* ===== 3. MÔ PHỎNG (viết lại theo bài, giữ trong khối hàm này) ===== */
+const vn = (x, d) => x.toFixed(d).replace(".", ",").replace("-", "−");
+(() => {
+  const K = 0.1;                       // V/T = 0,1 mL/K
+  const DPR = Math.min(window.devicePixelRatio || 1, 3);
+  function crisp(el) { const w = el.width, h = el.height; el.width = w * DPR; el.height = h * DPR; el.lw = w; el.lh = h; const x = el.getContext("2d"); x.setTransform(DPR, 0, 0, DPR, 0, 0); return x; }
+  const cv = document.getElementById("cv"), c = crisp(cv);
+  const gr = document.getElementById("gr"), g = crisp(gr);
+  const slider = document.getElementById("temp");
+  let T = 300, shownH = 180, showK = false, useK = true, data = [], running = false, clock = 0;
+  const CX = 150, CW = 180, BOT = 380, PX = 6;          // 6 px cho 1 mL
+  const parts = Array.from({ length: 46 }, () => ({ x: CX + 10 + Math.random() * (CW - 20), y: BOT - 10 - Math.random() * 150, a: Math.random() * 6.283 }));
+
+  function readout() {
+    const t = +slider.value; T = t + 273;
+    document.getElementById("rt").textContent = vn(t, 0);
+    document.getElementById("rT").textContent = T;
+    document.getElementById("rV").textContent = vn(K * T, 1);
+    document.getElementById("rk").textContent = showK ? vn(K, 3) : "?";
+    cv.setAttribute("aria-label", "Xi lanh chứa khí ở " + vn(t, 0) + " °C, thể tích " + vn(K * T, 1) + " mL");
+  }
+  const playBtn = document.getElementById("play");
+  playBtn.onclick = () => { running = !running; playBtn.textContent = running ? "⏸ Dừng" : "▶ Chạy"; };
+  slider.oninput = readout;
+  document.getElementById("show").onclick = e => { showK = !showK; e.target.textContent = showK ? "Ẩn V/T" : "Hiện V/T"; readout(); table(); };
+  document.getElementById("axis").onclick = e => { useK = !useK; e.target.textContent = useK ? "Trục: T (K)" : "Trục: t (°C)"; graph(); };
+  document.getElementById("rec").onclick = () => { if (!data.some(d => d.T === T)) { data.push({ T, V: K * T }); data.sort((a, b) => a.T - b.T); table(); graph(); } };
+  document.getElementById("clr").onclick = () => { data = []; table(); graph(); };
+
+  function table() {
+    document.getElementById("tb").innerHTML = data.map((d, i) =>
+      `<tr><td>${i + 1}</td><td>${vn(d.T - 273, 0)}</td><td>${d.T}</td><td>${vn(d.V, 1)}</td><td>${showK ? vn(d.V / d.T, 3) : "?"}</td></tr>`).join("");
+  }
+
+  function graph() {
+    gr.setAttribute("aria-label", "Đồ thị thể tích theo nhiệt độ, đã ghi " + data.length + " điểm");
+    const W = gr.lw, H = gr.lh, L = 62, R = 20, Tp = 18, B = 48;
+    const x0 = useK ? 0 : -300, x1 = useK ? 520 : 250, y1 = 55;
+    const X = v => L + (v - x0) / (x1 - x0) * (W - L - R), Y = v => H - B - v / y1 * (H - Tp - B);
+    g.clearRect(0, 0, W, H); g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+    g.font = "16px Segoe UI, Arial"; g.lineWidth = 1; g.strokeStyle = "#d5e4e5"; g.fillStyle = "#1f2a30";
+    for (let v = Math.ceil(x0 / 100) * 100; v <= x1; v += 100) { g.beginPath(); g.moveTo(X(v), Y(0)); g.lineTo(X(v), Y(y1)); g.stroke(); g.textAlign = "center"; g.fillText(String(v).replace("-", "−"), X(v), H - B + 20); }
+    for (let v = 0; v <= 50; v += 10) { g.beginPath(); g.moveTo(X(x0), Y(v)); g.lineTo(X(x1), Y(v)); g.stroke(); g.textAlign = "right"; g.fillText(v, L - 8, Y(v) + 5); }
+    g.strokeStyle = "#1f2a30"; g.lineWidth = 2.5; g.beginPath(); g.moveTo(X(x0), Y(y1)); g.lineTo(X(x0), Y(0)); g.lineTo(X(x1), Y(0)); g.stroke();
+    if (!useK) { g.beginPath(); g.moveTo(X(0), Y(0)); g.lineTo(X(0), Y(y1)); g.stroke(); }
+    g.textAlign = "center"; g.font = "bold 16px Segoe UI, Arial";
+    g.fillText(useK ? "T (K)" : "t (°C)", L + (W - L - R) / 2, H - 8);
+    g.save(); g.translate(18, Tp + (H - Tp - B) / 2); g.rotate(-Math.PI / 2); g.fillText("V (mL)", 0, 0); g.restore();
+    const px = d => X(useK ? d.T : d.T - 273);
+    if (data.length >= 2) {
+      const a = data[0], b = data[data.length - 1], zero = useK ? 0 : -273;
+      g.strokeStyle = "#e4572e"; g.lineWidth = 3; g.setLineDash([9, 7]);
+      g.beginPath(); g.moveTo(X(zero), Y(0)); g.lineTo(px(a), Y(a.V)); g.stroke(); g.setLineDash([]);
+      g.beginPath(); g.moveTo(px(a), Y(a.V)); g.lineTo(px(b), Y(b.V)); g.stroke();
+      if (!useK) { g.fillStyle = "#e4572e"; g.textAlign = "left"; g.fillText("−273 °C", X(-273) + 6, Y(0) - 10); }
+    }
+    data.forEach(d => { g.beginPath(); g.arc(px(d), Y(d.V), 7, 0, 6.283); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 3; g.strokeStyle = "#12666e"; g.stroke(); });
+    if (!data.length) { g.fillStyle = "#7a8c93"; g.font = "16px Segoe UI, Arial"; g.textAlign = "center"; g.fillText("Bấm “Ghi số liệu” ở vài nhiệt độ khác nhau để vẽ đồ thị", L + (W - L - R) / 2, Tp + 60); }
+  }
+
+  function draw() {
+    if (!cv.offsetParent) { requestAnimationFrame(draw); return; }   // tab khác đang mở: không vẽ
+    if (running) clock += 16;
+    const target = K * T * PX; shownH += (target - shownH) * 0.08;
+    const top = BOT - shownH, hot = (T - 200) / 300;
+    c.clearRect(0, 0, cv.lw, cv.lh);
+    // nguồn nóng / lạnh
+    if (T > 300) { for (let i = 0; i < 5; i++) { const fx = CX + 22 + i * 34, fh = 18 + (T - 300) / 200 * 34 + Math.sin(clock / 110 + i) * 5; c.fillStyle = "#e4572e"; c.beginPath(); c.moveTo(fx - 12, 448); c.quadraticCurveTo(fx, 448 - fh * 1.6, fx + 12, 448); c.fill(); c.fillStyle = "#ffb703"; c.beginPath(); c.moveTo(fx - 6, 448); c.quadraticCurveTo(fx, 448 - fh, fx + 6, 448); c.fill(); } }
+    else if (T < 300) { c.fillStyle = "#9fd3f0"; for (let i = 0; i < 6; i++) { c.fillRect(CX + 4 + i * 30, 418, 24, 24); } c.fillStyle = "#12666e"; c.font = "16px Segoe UI, Arial"; c.textAlign = "center"; c.fillText("nước đá", CX + CW / 2, 458); }
+    // khí
+    c.fillStyle = `rgb(${Math.round(190 + 60 * hot)},${Math.round(228 - 40 * hot)},${Math.round(245 - 100 * hot)})`;
+    c.fillRect(CX, top, CW, shownH);
+    // hạt khí
+    const sp = 2.2 * Math.sqrt(T / 300);
+    c.fillStyle = "#0d4a50";
+    parts.forEach(p => {
+      if (running) { p.x += Math.cos(p.a) * sp; p.y += Math.sin(p.a) * sp; }
+      if (p.x < CX + 6) { p.x = CX + 6; p.a = Math.PI - p.a; } if (p.x > CX + CW - 6) { p.x = CX + CW - 6; p.a = Math.PI - p.a; }
+      if (p.y > BOT - 6) { p.y = BOT - 6; p.a = -p.a; } if (p.y < top + 6) { p.y = top + 6; p.a = -p.a; }
+      c.beginPath(); c.arc(p.x, p.y, 4.5, 0, 6.283); c.fill();
+    });
+    // xi lanh, vạch chia
+    c.strokeStyle = "#1f2a30"; c.lineWidth = 5; c.beginPath(); c.moveTo(CX, 40); c.lineTo(CX, BOT); c.lineTo(CX + CW, BOT); c.lineTo(CX + CW, 40); c.stroke();
+    c.lineWidth = 2; c.font = "16px Segoe UI, Arial"; c.fillStyle = "#1f2a30"; c.textAlign = "right";
+    for (let v = 10; v <= 50; v += 10) { const y = BOT - v * PX; c.beginPath(); c.moveTo(CX - 14, y); c.lineTo(CX, y); c.stroke(); c.fillText(v + " mL", CX - 20, y + 5); }
+    // pit-tông
+    c.fillStyle = "#5b6770"; c.fillRect(CX + 3, top - 20, CW - 6, 20); c.fillRect(CX + CW / 2 - 5, top - 60, 10, 40); c.fillRect(CX + CW / 2 - 34, top - 66, 68, 8);
+    // nhiệt kế
+    const tx = CX + CW + 70; c.fillStyle = "#fff"; c.strokeStyle = "#1f2a30"; c.lineWidth = 3; c.beginPath(); c.roundRect(tx - 9, 90, 18, 270, 9); c.fill(); c.stroke();
+    const mh = 30 + hot * 220; c.fillStyle = "#d62839"; c.fillRect(tx - 4, 356 - mh, 8, mh); c.beginPath(); c.arc(tx, 366, 15, 0, 6.283); c.fill(); c.stroke();
+    c.fillStyle = "#1f2a30"; c.textAlign = "center"; c.font = "bold 18px Segoe UI, Arial"; c.fillText(vn(T - 273, 0) + " °C", tx, 76); c.fillText(T + " K", tx, 408);
+    requestAnimationFrame(draw);
+  }
+  readout(); table(); graph(); draw();
+})();
+
+/* ===== 4. ĐỘNG CƠ TRÒ CHƠI: KHÔNG SỬA ===== */
+document.title = BAI + " – Mô phỏng và trò chơi";
+document.getElementById("bai").textContent = BAI;
+const nav = document.getElementById("nav"), main = document.getElementById("main");
+Object.keys(GAMES).forEach(id => {
+  const b = document.createElement("button"); b.dataset.s = id; b.textContent = GAMES[id].tab; nav.appendChild(b);
+  const sec = document.createElement("section"); sec.id = id; main.appendChild(sec);
+});
+nav.onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  nav.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll("section").forEach(x => x.classList.toggle("on", x.id === b.dataset.s));
+};
+const KIND = { mc: "Trắc nghiệm nhiều lựa chọn", tf: "Đúng – Sai", fill: "Điền khuyết" };
+const TFSCORE = [0, 0.1, 0.25, 0.5, 1];          // thang điểm câu đúng sai của Bộ
+const YES = ["Bộ óc Newton!", "Chuẩn không cần chỉnh!", "Charles cũng phải gật đầu!", "Đỉnh của chóp!", "Khinh khí cầu cất cánh!", "Quá đỉnh, thầy mời trà sữa!", "Não to như khinh khí cầu!"];
+const NO = ["Về cắt cỏ nuôi trâu thôi!", "Trượt vỏ chuối rồi!", "Suýt nữa thì… đúng!", "Kelvin đang khóc đó!", "Bóng xì hơi mất rồi!", "Sai một li, đi một dặm!", "Rơi khỏi khinh khí cầu rồi!"];
+const PART = ["Suýt nữa thì trọn vẹn!", "Gần tới đỉnh rồi!", "Thiếu một chút xíu thôi!"];
+const CONF = ["#ffb703", "#e4572e", "#9fd3f0", "#ffffff", "#2a9d5c", "#ff8fab"];
+let lastPick = "";
+function pick(a) { let m; do { m = a[Math.floor(Math.random() * a.length)]; } while (m === lastPick); lastPick = m; return m; }
+const fmt = x => String(Math.round(x * 100) / 100).replace(".", ",");
+const norm = s => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/\s+/g, " ").trim();
+const num = s => parseFloat(s.replace(/\s/g, "").replace(",", ".").replace("−", "-"));
+
+/* âm thanh */
+let soundOn = true, actx = null;
+const sndBtn = document.getElementById("snd");
+sndBtn.onclick = () => { soundOn = !soundOn; sndBtn.textContent = "Âm thanh: " + (soundOn ? "Bật" : "Tắt"); };
+function tone(seq) {
+  if (!soundOn) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    let t = actx.currentTime + 0.02;
+    seq.forEach(([f, d]) => {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = "triangle"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + d + 0.03); t += d * 0.8;
+    });
+  } catch (e) { /* không có âm thanh thì bỏ qua */ }
+}
+const TONES = { ok: [[523, 0.14], [659, 0.14], [784, 0.14], [1047, 0.35]], part: [[523, 0.16], [587, 0.3]], no: [[233, 0.22], [175, 0.4]] };
+
+/* bảng to giữa màn hình */
+const ov = document.getElementById("ov");
+let ovClose = null, ovAt = 0;
+function board(kind, sub, onClose) {
+  const head = { ok: "ĐÚNG RỒI", part: "GẦN ĐÚNG", no: "SAI RỒI" }[kind];
+  ov.innerHTML = `<div class="bd ${kind}"><div class="mark">${head}</div><div class="cheer">${pick(kind === "ok" ? YES : kind === "part" ? PART : NO)}</div><div class="sub">${sub}</div><button class="btn">Xem giải thích</button></div>`;
+  if (kind === "ok") for (let i = 0; i < 80; i++) {
+    const c = document.createElement("span"); c.className = "cf";
+    c.style.left = Math.random() * 100 + "%"; c.style.background = CONF[i % CONF.length];
+    c.style.animationDuration = (1.6 + Math.random() * 1.8) + "s"; c.style.animationDelay = (Math.random() * 0.7) + "s";
+    ov.appendChild(c);
+  }
+  ov.classList.add("on"); ovAt = Date.now(); tone(TONES[kind]);
+  ovClose = () => { ov.classList.remove("on"); ov.innerHTML = ""; ovClose = null; onClose(); };
+}
+ov.addEventListener("click", () => { if (ovClose) ovClose(); });
+document.addEventListener("keydown", e => {
+  if (ovClose && Date.now() - ovAt > 400 && (e.key === "Enter" || e.key === "Escape" || e.key === " ")) { e.preventDefault(); ovClose(); }
+});
+
+function startGame(id) {
+  const G = GAMES[id], el = document.getElementById(id);
+  let i = 0, score = 0, res = [];
+  el.innerHTML = `<div class="panel"><h2>${G.title}</h2><div class="game"><div id="${id}-q"></div>
+    <div class="sky"><div class="cloud" style="top:60px;left:16px"></div><div class="cloud" style="top:170px;right:10px"></div><div class="cloud" style="top:290px;left:40px"></div>
+    <div class="ground"></div><div class="ball" id="${id}-b"><div class="env"></div><div class="rope"></div><div class="bas"></div></div></div></div></div>`;
+  const box = document.getElementById(id + "-q"), ball = document.getElementById(id + "-b");
+  const lift = () => { ball.style.bottom = (26 + score * 54) + "px"; };
+
+  function render() {
+    if (i >= G.qs.length) return finish();
+    const Q = G.qs[i];
+    let body;
+    if (Q.k === "mc") body = `<p class="q">${Q.q}</p><div class="opts">${Q.o.map((o, j) => `<button class="opt" data-j="${j}">${"ABCD"[j]}. ${o}</button>`).join("")}</div>`;
+    else if (Q.k === "tf") body = `<p class="q">${Q.q}</p><div class="stm">${Q.s.map((s, j) => `<div class="st" data-j="${j}"><span><b>${"abcd"[j]})</b> ${s[0]}</span><span class="ch"><button class="tfb" data-v="1">Đúng</button><button class="tfb" data-v="0">Sai</button></span><span class="ex">${s[2]}</span></div>`).join("")}</div>`;
+    else body = `<p class="q">${Q.q[0]}<input class="fill" id="${id}-in" autocomplete="off" spellcheck="false">${Q.q[1]}</p>`;
+    box.innerHTML = `<div class="bar"><span>Câu ${i + 1}/${G.qs.length}  ·  Điểm: <span id="${id}-sc">${fmt(score)}</span></span><span class="dots">${G.qs.map((_, j) => `<span class="${j < res.length ? res[j] : j === i ? "cur" : ""}"></span>`).join("")}</span></div>
+      <span class="tag">${KIND[Q.k]}</span>${body}
+      <div class="row" style="margin-top:16px"><button class="btn hot" id="${id}-chk" disabled>Kiểm tra</button><button class="btn" id="${id}-nx" style="display:none">${i === G.qs.length - 1 ? "Xem kết quả" : "Câu tiếp theo"}</button></div>
+      <div class="fb" id="${id}-fb"></div>`;
+    const chk = document.getElementById(id + "-chk"), nx = document.getElementById(id + "-nx"), fb = document.getElementById(id + "-fb");
+    let done = false, sel = null;
+    const tf = [null, null, null, null];
+    const opts = [...box.querySelectorAll(".opt")], sts = [...box.querySelectorAll(".st")], inp = document.getElementById(id + "-in");
+
+    opts.forEach(b => b.onclick = () => { if (done) return; sel = +b.dataset.j; opts.forEach(x => x.classList.toggle("sel", x === b)); chk.disabled = false; });
+    sts.forEach((st, j) => st.querySelectorAll(".tfb").forEach(b => b.onclick = () => {
+      if (done) return; tf[j] = +b.dataset.v; st.querySelectorAll(".tfb").forEach(x => x.classList.toggle("sel", x === b)); chk.disabled = tf.some(v => v === null);
+    }));
+    if (inp) {
+      inp.oninput = () => { chk.disabled = !inp.value.trim(); };
+      inp.onkeydown = e => { if (e.key === "Enter" && !chk.disabled && !done) grade(); };
+      inp.focus();
+    }
+    chk.onclick = grade;
+
+    function grade() {
+      if (done) return; done = true; chk.style.display = "none";
+      let pts = 0, kind = "no", sub = "", exp = "";
+      if (Q.k === "mc") {
+        const ok = sel === Q.a; pts = ok ? 1 : 0; kind = ok ? "ok" : "no";
+        opts.forEach((b, j) => { b.disabled = true; b.classList.remove("sel"); if (j === Q.a) b.classList.add("right"); else if (j === sel) b.classList.add("wrong"); });
+        sub = ok ? "+1 điểm" : "Đáp án đúng: " + "ABCD"[Q.a]; exp = `<b>Đáp án ${"ABCD"[Q.a]}.</b> ${Q.e}`;
+      } else if (Q.k === "tf") {
+        let n = 0;
+        sts.forEach((st, j) => {
+          const truth = Q.s[j][1] ? 1 : 0, ok = tf[j] === truth; if (ok) n++;
+          st.classList.add("done", ok ? "right" : "wrong");
+          st.querySelectorAll(".tfb").forEach(b => { b.disabled = true; b.classList.remove("sel"); if (+b.dataset.v === truth) b.classList.add("good"); else if (+b.dataset.v === tf[j]) b.classList.add("bad"); });
+        });
+        pts = TFSCORE[n]; kind = n === 4 ? "ok" : n >= 2 ? "part" : "no";
+        sub = `Đúng ${n}/4 ý  ·  +${fmt(pts)} điểm`;
+        exp = "Chấm theo thang của Bộ: đúng 1 ý được 0,1 điểm; 2 ý 0,25; 3 ý 0,5; 4 ý 1 điểm.";
+      } else {
+        const ok = Q.num ? Math.abs(num(inp.value) - Q.a) < 0.011 : Q.a.map(norm).includes(norm(inp.value));
+        pts = ok ? 1 : 0; kind = ok ? "ok" : "no"; inp.disabled = true; inp.classList.add(ok ? "right" : "wrong");
+        sub = ok ? "+1 điểm" : "Đáp án đúng: " + Q.show; exp = `<b>Đáp án: ${Q.show}.</b> ${Q.e}`;
+      }
+      score += pts; res.push(kind === "part" ? "mid" : kind);
+      board(kind, sub, () => {
+        lift(); document.getElementById(id + "-sc").textContent = fmt(score);
+        fb.className = "fb " + (kind === "part" ? "mid" : kind); fb.innerHTML = exp;
+        nx.style.display = ""; nx.onclick = () => { i++; render(); }; nx.focus();
+      });
+    }
+  }
+  function finish() {
+    const n = G.qs.length, stars = score >= n - 0.5 ? 3 : score >= 3 ? 2 : score >= 1 ? 1 : 0;
+    const msg = ["Cùng xem lại bài rồi thử lần nữa nhé!", "Khá ổn, xem lại các câu sai nhé!", "Tốt lắm! Chỉ còn một chút nữa.", "Xuất sắc! Khinh khí cầu đã lên tới đỉnh."][stars];
+    box.innerHTML = `<div class="end"><div class="score">${fmt(score)}/${n}</div><div class="stars">${"★".repeat(stars)}${"☆".repeat(3 - stars)}</div><p>${msg}</p><button class="btn hot" id="${id}-re">Chơi lại</button></div>`;
+    document.getElementById(id + "-re").onclick = () => startGame(id);
+    if (stars === 3) tone(TONES.ok);
+  }
+  lift(); render();
+}
+Object.keys(GAMES).forEach(startGame);
+</script>
+</body>
+</html>
