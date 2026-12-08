@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mô phỏng thử: Chuyển động ném xiên</title>
+<meta name="claude:search" content="Mô phỏng vật lí đơn giản về chuyển động ném xiên. Người dùng kéo thanh trượt chọn vận tốc và góc ném, bấm Chạy để xem quả bóng bay theo quỹ đạo parabol, đọc tầm xa, độ cao cực đại và thời gian bay. Giao diện sáng, chữ lớn, tiếng Việt, kiểu mô phỏng giáo dục như PhET.">
+<style>
+  :root { --teal:#12666e; --teal2:#0d4a50; --hot:#e4572e; --sun:#ffb703; --ink:#1f2a30; --soft:#e8f4f5; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI", Arial, sans-serif; color:var(--ink); background:linear-gradient(160deg,#dff3f5 0%,#fff4dc 100%); min-height:100vh; }
+  header { background:var(--teal2); color:#fff; padding:14px 24px; }
+  header h1 { font-size:24px; margin:0; }
+  main { max-width:1100px; margin:0 auto; padding:20px; }
+  .panel { background:#fff; border-radius:18px; padding:20px; box-shadow:0 6px 20px #0d4a5022; }
+  h2 { margin:0 0 12px; font-size:26px; color:var(--teal2); }
+  .sim { display:grid; grid-template-columns:minmax(300px,1.6fr) 1fr; gap:20px; }
+  @media (max-width:860px){ .sim { grid-template-columns:1fr; } }
+  canvas { width:100%; height:auto; background:#f7fbfb; border-radius:14px; display:block; }
+  .read { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin:0 0 14px; }
+  .read div { background:var(--soft); border-radius:12px; padding:10px; text-align:center; }
+  .read b { display:block; font-size:28px; color:var(--teal2); }
+  .read span { font-size:16px; }
+  .ctl { margin:12px 0; }
+  .ctl label { display:flex; justify-content:space-between; font-size:18px; font-weight:600; margin-bottom:4px; }
+  .ctl label b { color:var(--hot); }
+  input[type=range] { width:100%; height:34px; accent-color:var(--hot); }
+  .row { display:flex; flex-wrap:wrap; gap:10px; margin:14px 0 6px; }
+  .btn { font:inherit; font-size:18px; font-weight:700; padding:12px 22px; border:0; border-radius:12px; background:var(--teal); color:#fff; cursor:pointer; }
+  .btn.alt { background:#fff; color:var(--teal); border:2px solid var(--teal); }
+  .hint { font-size:16px; color:#51626a; margin:10px 0 0; }
+</style>
+</head>
+<body>
+<header><h1>Mô phỏng thử: Chuyển động ném xiên</h1></header>
+<main>
+  <div class="panel">
+    <h2>Quả bóng bay xa bao nhiêu?</h2>
+    <div class="sim">
+      <div>
+        <canvas id="cv" width="640" height="400" role="img" aria-label="Quỹ đạo quả bóng được ném xiên"></canvas>
+        <p class="hint">Đường nét đứt là quỹ đạo dự đoán. Bấm “Chạy” để thả bóng bay theo quỹ đạo. Bỏ qua lực cản không khí (mô phỏng lí tưởng, g = 9,8 m/s²).</p>
+      </div>
+      <div>
+        <div class="read" aria-live="polite">
+          <div><b id="rR">0,0</b><span>Tầm xa (m)</span></div>
+          <div><b id="rH">0,0</b><span>Độ cao cực đại (m)</span></div>
+          <div><b id="rT">0,0</b><span>Thời gian bay (s)</span></div>
+          <div><b id="rNow">0,0</b><span>Thời gian đã chạy (s)</span></div>
+        </div>
+        <div class="ctl"><label for="v">Vận tốc ban đầu <b id="vv">20 m/s</b></label><input id="v" type="range" min="5" max="30" step="1" value="20"></div>
+        <div class="ctl"><label for="a">Góc ném <b id="av">45°</b></label><input id="a" type="range" min="5" max="85" step="1" value="45"></div>
+        <div class="row">
+          <button class="btn" id="play">▶ Chạy</button>
+          <button class="btn alt" id="reset">Đặt lại</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<script>
+"use strict";
+const G = 9.8, vn = (x, d) => x.toFixed(d).replace(".", ",");
+const DPR = Math.min(window.devicePixelRatio || 1, 3);
+const cv = document.getElementById("cv");
+const LW = cv.width, LH = cv.height;
+cv.width = LW * DPR; cv.height = LH * DPR;
+const c = cv.getContext("2d"); c.setTransform(DPR, 0, 0, DPR, 0, 0);
+const $ = id => document.getElementById(id);
+let running = false, t = 0, last = 0;
+
+const GROUND = LH - 50, LEFT = 50, RIGHT = LW - 20;
+const XMAX = 95, YMAX = 25;              // phạm vi hiển thị (m)
+const SX = (RIGHT - LEFT) / XMAX, SY = (GROUND - 20) / YMAX;
+const X = m => LEFT + m * SX, Y = m => GROUND - m * SY;
+
+function params() {
+  const v = +$("v").value, a = +$("a").value * Math.PI / 180;
+  const T = 2 * v * Math.sin(a) / G;
+  return { v, a, T, R: v * Math.cos(a) * T, H: Math.pow(v * Math.sin(a), 2) / (2 * G) };
+}
+function pos(p, tt) { return { x: p.v * Math.cos(p.a) * tt, y: p.v * Math.sin(p.a) * tt - 0.5 * G * tt * tt }; }
+
+function readout() {
+  const p = params();
+  $("vv").textContent = p.v + " m/s"; $("av").textContent = Math.round(p.a * 180 / Math.PI) + "°";
+  $("rR").textContent = vn(p.R, 1); $("rH").textContent = vn(p.H, 1); $("rT").textContent = vn(p.T, 2);
+  $("rNow").textContent = vn(Math.min(t, p.T), 2);
+  cv.setAttribute("aria-label", "Bóng ném với vận tốc " + p.v + " m/s, góc " + Math.round(p.a * 180 / Math.PI) + " độ, tầm xa " + vn(p.R, 1) + " mét, độ cao cực đại " + vn(p.H, 1) + " mét");
+}
+
+function draw() {
+  const p = params();
+  c.clearRect(0, 0, LW, LH);
+  // bầu trời, mặt đất
+  const sky = c.createLinearGradient(0, 0, 0, GROUND); sky.addColorStop(0, "#cfeaf7"); sky.addColorStop(1, "#f4fbff");
+  c.fillStyle = sky; c.fillRect(0, 0, LW, GROUND);
+  c.fillStyle = "#6ab04c"; c.fillRect(0, GROUND, LW, LH - GROUND);
+  // lưới và nhãn trục
+  c.font = "16px Segoe UI, Arial"; c.fillStyle = "#1f2a30"; c.strokeStyle = "#d5e4e5"; c.lineWidth = 1;
+  c.textAlign = "center";
+  for (let m = 0; m <= XMAX; m += 20) { c.beginPath(); c.moveTo(X(m), Y(YMAX)); c.lineTo(X(m), GROUND); c.stroke(); c.fillText(m, X(m), GROUND + 24); }
+  c.fillText("x (m)", X(XMAX) - 20, GROUND + 44);
+  c.textAlign = "right";
+  for (let m = 0; m <= YMAX; m += 10) { c.beginPath(); c.moveTo(LEFT, Y(m)); c.lineTo(RIGHT, Y(m)); c.stroke(); c.fillText(m, LEFT - 8, Y(m) + 5); }
+  c.textAlign = "left"; c.fillText("y (m)", 6, 20);
+  // quỹ đạo dự đoán (nét đứt)
+  c.setLineDash([8, 7]); c.strokeStyle = "#12666e"; c.lineWidth = 3; c.beginPath();
+  for (let i = 0; i <= 80; i++) { const q = pos(p, p.T * i / 80); i ? c.lineTo(X(q.x), Y(q.y)) : c.moveTo(X(q.x), Y(q.y)); }
+  c.stroke(); c.setLineDash([]);
+  // bệ phóng và mũi tên vận tốc
+  c.fillStyle = "#5b6770"; c.beginPath(); c.arc(X(0), Y(0), 10, Math.PI, 0); c.fill();
+  const ax = X(0) + Math.cos(p.a) * 55, ay = Y(0) - Math.sin(p.a) * 55;
+  c.strokeStyle = "#e4572e"; c.lineWidth = 4; c.beginPath(); c.moveTo(X(0), Y(0)); c.lineTo(ax, ay); c.stroke();
+  c.fillStyle = "#e4572e"; c.beginPath(); c.arc(ax, ay, 6, 0, 6.283); c.fill();
+  // vết đã bay
+  const now = Math.min(t, p.T);
+  if (t > 0) {
+    c.strokeStyle = "#e4572e"; c.lineWidth = 3; c.beginPath();
+    for (let i = 0; i <= 60; i++) { const q = pos(p, now * i / 60); i ? c.lineTo(X(q.x), Y(q.y)) : c.moveTo(X(q.x), Y(q.y)); }
+    c.stroke();
+  }
+  // quả bóng
+  const b = pos(p, now);
+  c.fillStyle = "#ffb703"; c.strokeStyle = "#1f2a30"; c.lineWidth = 3;
+  c.beginPath(); c.arc(X(b.x), Y(Math.max(b.y, 0)) - 9, 9, 0, 6.283); c.fill(); c.stroke();
+  if (t >= p.T && t > 0) { c.fillStyle = "#e4572e"; c.font = "bold 18px Segoe UI, Arial"; c.textAlign = "left"; c.fillText("Chạm đất: " + vn(p.R, 1) + " m", Math.min(X(p.R) + 18, RIGHT - 150), GROUND - 14); }
+}
+
+function frame(ts) {
+  const p = params();
+  if (running) {
+    t += Math.min((ts - last) / 1000, 0.05) * 1.5; last = ts;     // chạy chậm hơn thật 1,5 lần để dễ quan sát
+    if (t >= p.T) { t = p.T; running = false; $("play").textContent = "▶ Chạy lại"; }
+    readout();
+  }
+  draw(); requestAnimationFrame(frame);
+}
+$("play").onclick = () => {
+  const p = params();
+  if (t >= p.T) t = 0;
+  running = !running; last = performance.now();
+  $("play").textContent = running ? "⏸ Dừng" : "▶ Chạy";
+};
+$("reset").onclick = () => { running = false; t = 0; $("play").textContent = "▶ Chạy"; readout(); };
+["v", "a"].forEach(id => $(id).oninput = () => { running = false; t = 0; $("play").textContent = "▶ Chạy"; readout(); });
+readout(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
